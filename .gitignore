@@ -1,0 +1,9 @@
+.env
+state/
+.venv/
+.env.local
+authority-state/
+state-local/
+authority.log
+.venv-authority/
+copilot-cli/
