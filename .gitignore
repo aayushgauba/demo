@@ -7,3 +7,5 @@ state-local/
 authority.log
 .venv-authority/
 copilot-cli/
+vendor/
+state-containers/

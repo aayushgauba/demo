@@ -22,3 +22,11 @@ the output for recording.
 process with its own auth51 configuration). The reviewer only learns the execution from the signed
 `x-auth51-context` HTTP header. Needs an **app-scoped** API key, otherwise no execution is opened.
 The previous one-process version is `demo_single_process.py`.
+
+## Separate containers
+    ./run-containers.sh        # builds one image, starts resource + reviewer, runs the planner, prints the checks
+Four containers (`init` one-shot, `resource`, `reviewer`, `planner`) share only a state volume
+(`state-containers/`) and talk to the **deployed** Authority over the internet. The reviewer learns the
+execution only from the signed `x-auth51-context` header. Needs Docker and an app-scoped key in `.env`.
+Currently the planner runs scripted (stub) agents; real Copilot inside the container needs the Copilot CLI and a
+GitHub token in the image (not set up). `demo_two_process_local.py` is the previous local two-process version.

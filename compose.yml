@@ -1,0 +1,48 @@
+# Four containers, one shared state volume, the DEPLOYED Authority on the internet.
+#   init      one-shot: registers agents/grants, writes state/app-client.json
+#   resource  protected resource (verifies Authority JWT + DPoP)
+#   reviewer  its own auth51 setup; learns the execution only from the signed context header
+#   planner   opens the execution, calls resource, then calls reviewer
+x-demo: &demo
+  image: auth51-demo
+  build: .
+  env_file: .env
+  environment: &env
+    DEMO_STATE: state
+    DEMO_GOVERNED_HOSTS: resource
+    DEMO_PAUSE: ${DEMO_PAUSE:-1}
+  volumes:
+    - ./state-containers:/app/state
+
+services:
+  init:
+    <<: *demo
+    command: ["--provision"]
+
+  resource:
+    <<: *demo
+    command: ["--resource-service"]
+    depends_on: { init: { condition: service_completed_successfully } }
+    environment: { <<: *env, DEMO_BIND: "0.0.0.0:8080" }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/_stats',timeout=2)"]
+      interval: 2s
+      retries: 30
+
+  reviewer:
+    <<: *demo
+    command: ["--reviewer-service"]
+    depends_on: { resource: { condition: service_healthy } }
+    environment: { <<: *env, DEMO_BIND: "0.0.0.0:8081", DEMO_RESOURCE_URL: "http://resource:8080" }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket;socket.create_connection(('127.0.0.1',8081),2)"]
+      interval: 2s
+      retries: 30
+
+  planner:
+    <<: *demo
+    command: ["--mode", "${DEMO_MODE:-stub}"]
+    depends_on:
+      resource: { condition: service_healthy }
+      reviewer: { condition: service_healthy }
+    environment: { <<: *env, DEMO_RESOURCE_URL: "http://resource:8080", DEMO_REVIEWER_URL: "http://reviewer:8081" }
